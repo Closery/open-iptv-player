@@ -1,3 +1,5 @@
+![Open IPTV Player Screenshot](./screenshot.png)
+
 # Open IPTV Player
 
 Open source IPTV client built with [Tauri](https://tauri.app) (Rust) + React + TypeScript. Supports Xtream Codes API providers — browse live channels, movies, and series from your IPTV subscription.
