@@ -36,8 +36,8 @@ For the transcode test feature only:
 
 ```bash
 # Clone
-git clone https://github.com/closery/iptv.git
-cd iptv
+git clone https://github.com/Closery/open-iptv-player.git
+cd open-iptv-player
 
 # Install JS dependencies
 yarn install
