@@ -1,0 +1,112 @@
+.movies-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.movies-body {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+}
+
+.movies-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.movie-card {
+  background: none;
+  border: none;
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: pointer;
+  text-align: left;
+  padding: 0;
+  transition:
+    transform 0.15s,
+    box-shadow 0.15s;
+  color: inherit;
+}
+
+.movie-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4);
+}
+
+.movie-card.selected {
+  outline: 2px solid #d74d0d;
+  outline-offset: 2px;
+}
+
+.movie-poster {
+  position: relative;
+  aspect-ratio: 2/3;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.movie-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.poster-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 36px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.movie-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.movie-card:hover .movie-overlay {
+  opacity: 1;
+}
+
+.play-icon {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(102, 126, 234, 0.9);
+  border-radius: 50%;
+  font-size: 18px;
+  color: #fff;
+}
+
+.movie-meta {
+  padding: 8px 4px 4px;
+}
+
+.movie-title {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.movie-rating {
+  font-size: 11px;
+  color: #f59e0b;
+}
