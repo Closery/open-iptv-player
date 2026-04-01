@@ -5,7 +5,7 @@ import {
   getVodItems,
   getVodStreamUrl,
 } from "@/api/xtream";
-import VideoPlayer from "@/components/VideoPlayer";
+import MpvPlayer from "@/components/MpvPlayer";
 import VirtualGrid from "@/components/VirtualGrid";
 import type { XtreamCategory, XtreamVodItem } from "@/types/xtream";
 import "./MoviesView.css";
@@ -85,13 +85,11 @@ export default function MoviesView() {
 
         <div className="movies-main">
           {playing && selectedMovie && (
-            <div className="player-section">
-              <VideoPlayer
-                url={streamUrl}
-                title={selectedMovie.name}
-                onClose={() => setPlaying(false)}
-              />
-            </div>
+            <MpvPlayer
+              url={streamUrl}
+              title={selectedMovie.name}
+              onClose={() => setPlaying(false)}
+            />
           )}
 
           <VirtualGrid

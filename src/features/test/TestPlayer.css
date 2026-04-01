@@ -96,3 +96,32 @@
   background: #000;
   outline: none;
 }
+
+.test-log {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  font-family: "SF Mono", "Fira Code", monospace;
+  font-size: 11px;
+  max-height: 200px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.test-log-line {
+  color: rgba(255, 255, 255, 0.55);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.test-log-error {
+  color: #f87171;
+}
+
+.test-log-warn {
+  color: #fbbf24;
+}

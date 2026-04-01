@@ -1,4 +1,5 @@
 use serde::Serialize;
+use std::io::BufRead;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -29,6 +30,12 @@ pub struct TranscodeResult {
     pub port: u16,
 }
 
+macro_rules! tlog {
+    ($tag:expr, $($arg:tt)*) => {{
+        eprintln!("[{}] {}", $tag, format!($($arg)*));
+    }};
+}
+
 #[tauri::command]
 pub fn check_ffmpeg() -> Result<String, String> {
     Command::new("ffmpeg")
@@ -37,13 +44,18 @@ pub fn check_ffmpeg() -> Result<String, String> {
         .stderr(Stdio::null())
         .output()
         .map(|o| {
-            String::from_utf8_lossy(&o.stdout)
+            let v = String::from_utf8_lossy(&o.stdout)
                 .lines()
                 .next()
                 .unwrap_or("ffmpeg found")
-                .to_string()
+                .to_string();
+            tlog!("transcoder", "check_ffmpeg OK: {}", v);
+            v
         })
-        .map_err(|_| "FFmpeg not found. Install with: brew install ffmpeg".to_string())
+        .map_err(|e| {
+            tlog!("transcoder", "check_ffmpeg FAILED: {}", e);
+            "FFmpeg not found. Install with: brew install ffmpeg".to_string()
+        })
 }
 
 #[tauri::command]
@@ -51,36 +63,43 @@ pub fn start_transcode(
     url: String,
     state: State<'_, TranscoderState>,
 ) -> Result<TranscodeResult, String> {
+    tlog!("transcoder", "start_transcode called, url={}", url);
+
     stop_inner(&state);
 
     let dir = std::env::temp_dir().join(format!("iptv_hls_{}", std::process::id()));
+    tlog!("transcoder", "output dir: {}", dir.display());
+
     if dir.exists() {
         let _ = std::fs::remove_dir_all(&dir);
+        tlog!("transcoder", "cleaned existing output dir");
     }
-    std::fs::create_dir_all(&dir).map_err(|e| format!("temp dir: {e}"))?;
+    std::fs::create_dir_all(&dir).map_err(|e| {
+        tlog!("transcoder", "failed to create temp dir: {}", e);
+        format!("temp dir: {e}")
+    })?;
 
     let m3u8 = dir.join("stream.m3u8");
     let seg_pattern = dir.join("seg_%05d.ts");
 
-    let child = Command::new("ffmpeg")
+    tlog!("transcoder", "spawning ffmpeg...");
+    let mut child = Command::new("ffmpeg")
         .args([
             "-i",
             &url,
             "-y",
-            "-c:v",
-            "copy",
-            "-c:a",
-            "aac",
-            "-b:a",
-            "192k",
-            "-f",
-            "hls",
-            "-hls_time",
-            "4",
-            "-hls_list_size",
-            "0",
-            "-hls_playlist_type",
-            "event",
+            "-map", "0:v:0",
+            "-map", "0:a:0",
+            "-sn",
+            "-c:v", "libx264",
+            "-preset", "veryfast",
+            "-crf", "23",
+            "-c:a", "aac",
+            "-b:a", "192k",
+            "-f", "hls",
+            "-hls_time", "4",
+            "-hls_list_size", "0",
+            "-hls_playlist_type", "event",
             "-hls_segment_filename",
             seg_pattern.to_str().unwrap(),
             m3u8.to_str().unwrap(),
@@ -89,10 +108,36 @@ pub fn start_transcode(
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("FFmpeg failed to start: {e}"))?;
+        .map_err(|e| {
+            tlog!("transcoder", "ffmpeg spawn failed: {}", e);
+            format!("FFmpeg failed to start: {e}")
+        })?;
+
+    tlog!("transcoder", "ffmpeg spawned (pid={})", child.id());
+
+    // Drain ffmpeg stderr continuously so the pipe buffer never fills and
+    // blocks ffmpeg. Also gives us full visibility into what ffmpeg is doing.
+    if let Some(stderr) = child.stderr.take() {
+        std::thread::spawn(move || {
+            let reader = std::io::BufReader::new(stderr);
+            for line in reader.lines() {
+                match line {
+                    Ok(l) => tlog!("ffmpeg", "{}", l),
+                    Err(e) => {
+                        tlog!("ffmpeg", "stderr read error: {}", e);
+                        break;
+                    }
+                }
+            }
+            tlog!("ffmpeg", "stderr stream closed (process likely ended)");
+        });
+    }
 
     let server = Arc::new(
-        Server::http("127.0.0.1:0").map_err(|e| format!("HTTP server: {e}"))?
+        Server::http("127.0.0.1:0").map_err(|e| {
+            tlog!("transcoder", "HTTP server bind failed: {}", e);
+            format!("HTTP server: {e}")
+        })?
     );
 
     let port = match server.server_addr() {
@@ -103,6 +148,8 @@ pub fn start_transcode(
         }
     };
 
+    tlog!("transcoder", "HLS HTTP server listening on 127.0.0.1:{}", port);
+
     let serve_dir = dir.clone();
     let srv = Arc::clone(&server);
     std::thread::spawn(move || serve_loop(srv, serve_dir));
@@ -112,55 +159,80 @@ pub fn start_transcode(
     *state.port.lock().unwrap() = port;
     *state.http_server.lock().unwrap() = Some(server);
 
-    for _ in 0..150 {
-        if m3u8.exists() && std::fs::metadata(&m3u8).map(|m| m.len() > 0).unwrap_or(false) {
-            return Ok(TranscodeResult {
-                hls_url: format!("http://127.0.0.1:{port}/stream.m3u8"),
-                port,
-            });
+    tlog!("transcoder", "waiting for m3u8 to appear...");
+    for i in 0..150 {
+        if m3u8.exists() {
+            let size = std::fs::metadata(&m3u8).map(|m| m.len()).unwrap_or(0);
+            if size > 0 {
+                tlog!(
+                    "transcoder",
+                    "m3u8 ready after {}ms (size={} bytes) -> http://127.0.0.1:{}/stream.m3u8",
+                    i * 100,
+                    size,
+                    port
+                );
+                return Ok(TranscodeResult {
+                    hls_url: format!("http://127.0.0.1:{port}/stream.m3u8"),
+                    port,
+                });
+            } else {
+                tlog!("transcoder", "m3u8 exists but empty at {}ms, waiting...", i * 100);
+            }
         }
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
 
+    tlog!("transcoder", "TIMEOUT: ffmpeg did not produce m3u8 within 15s");
     stop_inner(&state);
     Err("Timeout: FFmpeg did not produce HLS output within 15 seconds.".to_string())
 }
 
 #[tauri::command]
 pub fn stop_transcode(state: State<'_, TranscoderState>) -> Result<(), String> {
+    tlog!("transcoder", "stop_transcode called");
     stop_inner(&state);
     Ok(())
 }
 
 fn stop_inner(state: &TranscoderState) {
     if let Some(mut child) = state.ffmpeg.lock().unwrap().take() {
+        tlog!("transcoder", "killing ffmpeg (pid={})", child.id());
         let _ = child.kill();
         let _ = child.wait();
+        tlog!("transcoder", "ffmpeg killed");
     }
 
     if let Some(server) = state.http_server.lock().unwrap().take() {
+        tlog!("transcoder", "unblocking HTTP server");
         server.unblock();
     }
 
     std::thread::sleep(std::time::Duration::from_millis(100));
 
     if let Some(dir) = state.output_dir.lock().unwrap().take() {
-        let _ = std::fs::remove_dir_all(dir);
+        tlog!("transcoder", "removing output dir: {}", dir.display());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 
 fn serve_loop(server: Arc<Server>, dir: PathBuf) {
+    tlog!("hls-server", "serve loop started, dir={}", dir.display());
     for request in server.incoming_requests() {
         let d = dir.clone();
         std::thread::spawn(move || handle_request(request, &d));
     }
+    tlog!("hls-server", "serve loop ended");
 }
 
 fn handle_request(request: tiny_http::Request, dir: &PathBuf) {
+    let method = request.method().to_string();
+    let raw_url = request.url().to_string();
+
     let cors =
         Header::from_bytes(&b"Access-Control-Allow-Origin"[..], &b"*"[..]).unwrap();
 
     if request.method() == &tiny_http::Method::Options {
+        tlog!("hls-server", "OPTIONS {} -> 204", raw_url);
         let resp = Response::empty(StatusCode(204))
             .with_header(cors)
             .with_header(
@@ -181,11 +253,11 @@ fn handle_request(request: tiny_http::Request, dir: &PathBuf) {
         return;
     }
 
-    let raw_url = request.url().to_string();
     let clean_path = raw_url.split('?').next().unwrap_or(&raw_url);
     let name = clean_path.trim_start_matches('/');
 
     if name.contains("..") || name.contains('\\') {
+        tlog!("hls-server", "{} {} -> 403 (path traversal)", method, raw_url);
         let resp = Response::empty(StatusCode(403)).with_header(cors);
         let _ = request.respond(resp);
         return;
@@ -211,6 +283,13 @@ fn handle_request(request: tiny_http::Request, dir: &PathBuf) {
 
     match std::fs::read(&file_path) {
         Ok(data) => {
+            tlog!(
+                "hls-server",
+                "{} {} -> 200 ({} bytes)",
+                method,
+                name,
+                data.len()
+            );
             let resp = Response::from_data(data)
                 .with_header(cors)
                 .with_header(
@@ -221,7 +300,8 @@ fn handle_request(request: tiny_http::Request, dir: &PathBuf) {
                 );
             let _ = request.respond(resp);
         }
-        Err(_) => {
+        Err(e) => {
+            tlog!("hls-server", "{} {} -> 404 ({})", method, name, e);
             let resp = Response::empty(StatusCode(404)).with_header(cors);
             let _ = request.respond(resp);
         }

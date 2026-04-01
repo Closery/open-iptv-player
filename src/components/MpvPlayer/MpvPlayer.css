@@ -1,0 +1,201 @@
+.mpv-player {
+  position: fixed;
+  top: 0;
+  left: 220px;
+  right: 0;
+  bottom: 0;
+  z-index: 100;
+  background: transparent;
+}
+
+.mpv-click-area {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+
+.mpv-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 16px;
+  z-index: 101;
+}
+
+.mpv-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  z-index: 102;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.mpv-overlay.visible {
+  opacity: 1;
+}
+
+.mpv-overlay.hidden {
+  opacity: 0;
+}
+
+.mpv-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.7), transparent);
+  pointer-events: auto;
+}
+
+.mpv-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mpv-bottom-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 20px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.7), transparent);
+  pointer-events: auto;
+}
+
+.mpv-btn {
+  background: none;
+  border: none;
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition: background 0.15s;
+  flex-shrink: 0;
+}
+
+.mpv-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.mpv-close-btn {
+  font-size: 16px;
+}
+
+.mpv-time {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.8);
+  font-variant-numeric: tabular-nums;
+  min-width: 40px;
+  flex-shrink: 0;
+}
+
+.mpv-seek {
+  flex: 1;
+  height: 4px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+}
+
+.mpv-seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #d74d0d;
+  cursor: pointer;
+  border: 2px solid #fff;
+}
+
+.mpv-volume-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.mpv-volume-icon {
+  font-size: 16px;
+  cursor: default;
+}
+
+.mpv-volume {
+  width: 80px;
+  height: 4px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+}
+
+.mpv-volume::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  cursor: pointer;
+}
+
+.mpv-error {
+  padding: 24px;
+  text-align: center;
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+  border-radius: 12px;
+  margin: 16px;
+}
+
+.mpv-error p {
+  margin-bottom: 8px;
+}
+
+.mpv-error-hint {
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 13px;
+}
+
+.mpv-error-hint code {
+  background: rgba(255, 255, 255, 0.1);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+body.mpv-active {
+  background: transparent !important;
+}
+
+body.mpv-active #root {
+  background: transparent !important;
+}
+
+body.mpv-active .app-layout {
+  background: transparent !important;
+}
+
+body.mpv-active .main-content {
+  background: transparent !important;
+}
+
+body.mpv-active .sidebar {
+  background: #161625 !important;
+}
